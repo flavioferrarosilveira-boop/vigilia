@@ -1,0 +1,256 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Vigília — câmera de anomalias</title>
+<meta name="claude:search" content="Aplicativo de câmera que analisa fotos de ambientes em busca dos padrões de luz e sombra comuns em fotos de aparições: orbes, rastros, vultos, névoa e mudanças entre fotos. Marca cada anomalia na imagem com número, intensidade e a explicação natural a descartar, e oferece filtros de contraste, negativo, mapa de calor, bordas e realce de sombras. Visual de câmara escura com luz de segurança vermelha.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Syne:wght@700;800&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#efe9df,#140c0c);--ink:light-dark(#1d1414,#efe9df);--mut:light-dark(#6b5a55,#b9a9a2);--red:light-dark(#c42b20,#e0473a);--pan:light-dark(#e4dccf,#22151400);--card:light-dark(#f7f2ea,#1f1312);--line:light-dark(#d3c7b7,#3a2522)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Inter,system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:Syne,Inter,sans-serif;line-height:1.05;margin:0}
+.wrap{max-width:1240px;margin:0 auto;padding:0 16px}
+button,.btn{font:600 15px Inter,sans-serif;min-height:44px;padding:0 16px;border-radius:10px;border:1px solid var(--line);background:var(--card);color:var(--ink);cursor:pointer;display:inline-flex;align-items:center;gap:8px}
+button:focus-visible,.btn:focus-within,input:focus-visible{outline:3px solid var(--red);outline-offset:2px}
+button.pri,.btn.pri{background:var(--red);border-color:var(--red);color:#fff}
+button[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.small{font-size:13px;color:var(--mut)}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<style>
+header{background:#140c0c;color:#efe9df;border-bottom:4px solid #e0473a}
+header .wrap{display:flex;flex-wrap:wrap;align-items:end;justify-content:space-between;gap:12px;padding-block:22px 18px}
+header h1{font-size:clamp(32px,6vw,52px);letter-spacing:-.5px}
+header p{margin:6px 0 0;color:#c9b8b0;max-width:60ch}
+.lamp{width:14px;height:14px;border-radius:50%;background:#e0473a;box-shadow:0 0 18px 6px #e0473a88;display:inline-block;margin-right:12px;vertical-align:middle}
+</style>
+<header><div class="wrap">
+  <div><h1><span class="lamp"></span>Vigília</h1>
+  <p>Fotografe o ambiente. O app procura os padrões de luz e sombra que aparecem nas fotos de aparições e marca cada um, com a explicação natural que precisa ser descartada.</p></div>
+</div></header>
+
+<style>
+.tool{display:grid;grid-template-columns:minmax(0,1.6fr) minmax(0,1fr);gap:20px;padding-block:20px}
+@media(max-width:860px){.tool{grid-template-columns:minmax(0,1fr)}}
+.bar{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:12px}
+.bar input[type=file]{position:absolute;opacity:0;width:1px;height:1px}
+.stage{position:relative;background:#0b0707;border-radius:14px;overflow:hidden;min-height:300px;display:grid;place-items:center}
+.stage canvas{display:block;width:100%;height:auto}
+#ov{position:absolute;inset:0;pointer-events:none}
+.empty{color:#b9a9a2;text-align:center;padding:40px 20px;max-width:42ch}
+.empty b{color:#efe9df;font-family:Syne,sans-serif;font-size:22px;display:block;margin-bottom:8px}
+video{width:100%;display:block;background:#000}
+#live{display:none;margin-bottom:12px}
+#live .bar{margin:8px 0 0}
+.views{display:flex;gap:6px;overflow-x:auto;padding:10px 0}
+.views button{flex:none;min-height:40px;font-size:14px}
+.sens{display:flex;align-items:center;gap:10px;flex-wrap:wrap;font-size:14px}
+.sens input{flex:1;min-width:140px;accent-color:var(--red);height:44px}
+#msg{display:none;background:var(--card);border-left:4px solid var(--red);padding:10px 12px;border-radius:8px;margin-bottom:12px;font-size:15px}
+.strip{display:flex;gap:8px;overflow-x:auto;padding:10px 0}
+.strip button{flex:none;padding:0;width:84px;height:64px;overflow:hidden;position:relative;border-width:2px}
+.strip img{width:100%;height:100%;object-fit:cover}
+.strip span{position:absolute;left:3px;top:3px;background:#000b;color:#fff;font-size:11px;padding:0 4px;border-radius:4px}
+.strip button.on{border-color:var(--red)}
+</style>
+<main class="wrap tool">
+  <section>
+    <div class="bar">
+      <label class="btn pri">Tirar foto<input type="file" id="snap" accept="image/*" capture="environment"></label>
+      <label class="btn">Escolher fotos<input type="file" id="pick" accept="image/*" multiple></label>
+      <button id="camBtn">Câmera ao vivo</button>
+    </div>
+    <div id="msg" role="status"></div>
+    <div id="live">
+      <video id="vid" playsinline muted></video>
+      <div class="bar">
+        <button class="pri" id="grab">Capturar</button>
+        <button id="watch" aria-pressed="false">Vigília automática</button>
+        <button id="camOff">Fechar câmera</button>
+        <span class="small" id="watchInfo"></span>
+      </div>
+    </div>
+    <div class="stage" id="stage">
+      <div class="empty" id="empty"><b>Nenhuma foto ainda</b>Use “Tirar foto” para abrir a câmera do celular. Para comparar, tire várias fotos do mesmo ponto, com o celular apoiado.</div>
+      <canvas id="cv" hidden></canvas><canvas id="ov" hidden></canvas>
+    </div>
+    <div class="views" id="views" role="toolbar" aria-label="Filtros de visualização"></div>
+    <div class="sens"><label for="sens">Sensibilidade</label><input type="range" id="sens" min="1" max="10" value="5"><span id="sensV">5</span></div>
+    <div class="small" style="margin-top:6px">Sessão: a primeira foto é a referência. As seguintes são comparadas com ela.</div>
+    <div class="strip" id="strip"></div>
+    <div class="bar"><button id="setRef">Usar esta como referência</button><button id="save">Imagem anotada</button><button id="clear">Limpar sessão</button></div>
+  </section>
+
+<style>
+.res h2{font-size:28px;margin-bottom:10px}
+.meter{background:var(--card);border-radius:14px;padding:16px;margin-bottom:14px;border:1px solid var(--line)}
+.meter .big{font:800 48px/1 Syne,sans-serif;color:var(--red)}
+.meter .track{height:10px;background:var(--line);border-radius:6px;margin:10px 0 6px;overflow:hidden}
+.meter .fill{height:100%;background:var(--red);width:0}
+.cond{font-size:14px;margin:8px 0 0;padding-left:18px}
+.item{display:grid;grid-template-columns:34px minmax(0,1fr);gap:10px;padding:12px 0;border-top:1px solid var(--line)}
+.num{width:30px;height:30px;border-radius:50%;display:grid;place-items:center;font:700 14px Inter;color:#fff}
+.item h3{font:600 16px Inter,sans-serif;display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap}
+.item h3 em{font-style:normal;color:var(--mut);font-weight:500;font-size:14px}
+.item p{margin:4px 0 0;font-size:15px}
+.item .t{color:var(--mut)}
+.item .t b{color:var(--ink)}
+</style>
+  <aside class="res" aria-live="polite">
+    <h2>Leitura da foto</h2>
+    <div class="meter">
+      <div class="small">Índice de anomalia</div>
+      <div class="big" id="score">—</div>
+      <div class="track"><div class="fill" id="fill"></div></div>
+      <div class="small" id="scoreTxt">Tire ou escolha uma foto.</div>
+      <ul class="cond" id="cond"></ul>
+    </div>
+    <div class="small">Anomalia é um padrão visual fora do comum. Cada uma vem com a causa natural mais provável e o teste para descartá-la; o que sobra depois dos testes é o que vale registrar.</div>
+    <div id="items"></div>
+  </aside>
+</main>
+
+<style>
+.band{background:#140c0c;color:#efe9df;padding-block:36px}
+.band h2{font-size:clamp(28px,4vw,40px);margin-bottom:18px}
+.steps{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:14px;counter-reset:s}
+.steps div{border-top:3px solid #e0473a;padding-top:10px;counter-increment:s}
+.steps div::before{content:counter(s);font:800 34px Syne,sans-serif;color:#e0473a;display:block}
+.steps p{margin:4px 0 0;color:#d8cac2;font-size:15px}
+.steps b{color:#fff}
+</style>
+<section class="band"><div class="wrap">
+  <h2>Como fotografar com controle</h2>
+  <div class="steps">
+    <div><b>Celular apoiado</b><p>Sem tripé, qualquer diferença entre fotos vira movimento da mão. Apoie numa mesa ou estante.</p></div>
+    <div><b>Primeiro a referência</b><p>Tire a foto do ambiente vazio e calmo. Ela é a base de comparação da sessão.</p></div>
+    <div><b>Sem flash</b><p>O flash ilumina a poeira e cria orbes. Fotografe com a luz ambiente; se usar flash, repita sem ele.</p></div>
+    <div><b>Sempre em pares</b><p>Duas fotos seguidas do mesmo ponto. Padrão que aparece só em uma tem causa passageira; anote o que acontecia.</p></div>
+    <div><b>Lente limpa</b><p>Gordura e embaçado geram névoa e halos. Limpe antes de cada sessão.</p></div>
+    <div><b>Anote tudo</b><p>Hora, pessoas presentes, janelas, luzes acesas. Sem anotação, ninguém consegue avaliar a foto depois.</p></div>
+  </div>
+</div></section>
+
+<style>
+.doc{padding-block:36px;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:28px}
+@media(max-width:760px){.doc{grid-template-columns:minmax(0,1fr)}}
+.doc h2{font-size:clamp(26px,4vw,36px);margin-bottom:12px}
+.doc p{margin:0 0 12px;max-width:65ch}
+.doc .src{border-left:4px solid var(--red);padding-left:14px}
+.doc .src h3{font:600 17px Inter,sans-serif;margin:14px 0 2px}
+footer{padding:20px 0 40px;font-size:13px;color:var(--mut)}
+</style>
+<section class="wrap doc">
+  <div>
+    <h2>O que a doutrina diz sobre ver um espírito</h2>
+    <p>Para Kardec, o espírito se torna visível quando condensa o perispírito, o envoltório semimaterial. Isso depende da vontade dele e de condições favoráveis, geralmente com participação mediúnica. Não é uma luz que esteja sempre ali, esperando o sensor certo.</p>
+    <p>Por isso este app não promete captar espíritos. Ele faz o trabalho de quem investiga com seriedade: separa o que tem explicação comum e deixa à vista o que restar.</p>
+  </div>
+  <div class="src">
+    <h3>Allan Kardec</h3><p>O Livro dos Médiuns trata das manifestações visuais e insiste em examinar os fenômenos com rigor antes de aceitá-los.</p>
+    <h3>William Crookes</h3><p>Fotografou a materialização “Katie King” em sessões com a médium Florence Cook, em 1874. Eram sessões preparadas, não fotos tiradas ao acaso.</p>
+    <h3>Ernesto Bozzano</h3><p>Reuniu e classificou casos de aparições e materializações, sempre comparando relatos e descartando causas comuns.</p>
+    <h3>A cautela histórica</h3><p>William Mumler, pioneiro da “fotografia espírita” nos anos 1860, foi processado por fraude em 1869. Foi absolvido, mas a dupla exposição explicava muitas das imagens da época.</p>
+  </div>
+</section>
+<footer class="wrap">Vigília funciona offline: as fotos são analisadas só no seu aparelho e não são enviadas a lugar nenhum.</footer>
+
+<style>
+#modal{position:fixed;inset:0;background:#000c;display:none;place-items:center;padding:16px;z-index:9}
+#modal div{background:var(--card);border-radius:14px;padding:14px;max-width:900px;width:100%;max-height:92vh;overflow:auto}
+#modal img{width:100%;border-radius:8px;display:block;margin:10px 0}
+</style>
+<div id="modal" role="dialog" aria-modal="true" aria-label="Imagem anotada"><div>
+  <b>Imagem anotada</b><div class="small">No celular, pressione e segure a imagem para salvar.</div>
+  <img id="outImg" alt="Foto com as anomalias marcadas">
+  <button id="closeM">Fechar</button>
+</div></div>
+
+<script>
+{
+//CORE-START
+const MAX=900;
+const INFO={
+ orb:{n:'Orbe de luz',c:'#e0473a',ex:'Poeira, pólen, gotícula ou inseto perto da lente, iluminado pelo flash. É a causa da imensa maioria dos orbes.',t:'Repita no mesmo lugar sem flash. Se o orbe some ou muda de lugar, era partícula.'},
+ rastro:{n:'Rastro de luz',c:'#f2a33a',ex:'Movimento da câmera ou de uma luz durante a exposição, inseto voando, fio de cabelo ou cabo refletindo.',t:'Apoie o celular e repita. Se o rastro não volta com a câmera parada, era movimento.'},
+ luz:{n:'Foco de luz',c:'#f7e463',ex:'Reflexo em superfície brilhante, reflexo interno da lente ou luz externa entrando pela janela.',t:'Mude o ângulo. Reflexo de lente acompanha a posição da fonte de luz.'},
+ vulto:{n:'Vulto (sombra vertical)',c:'#4fc1c6',ex:'Sombra projetada de pessoa, móvel ou porta. O cérebro tende a ver forma humana em manchas alongadas.',t:'Ache a fonte de luz e trace a linha até a sombra. Fotografe de novo com a luz em outra posição.'},
+ sombra:{n:'Mancha escura',c:'#3b8fd8',ex:'Sombra de objeto, umidade na parede ou dedo na borda da lente.',t:'Confira o local ao vivo e limpe a lente.'},
+ nevoa:{n:'Névoa / brilho difuso',c:'#e9e3f5',ex:'Lente engordurada ou embaçada, respiração em ambiente frio, fumaça, vapor ou flash batendo em superfície próxima.',t:'Limpe a lente, prenda a respiração ao fotografar e repita sem flash.'},
+ rosto:{n:'Rosto',c:'#ff7ad1',ex:'Pode ser uma pessoa real na cena ou um rosto visto numa textura (pareidolia).',t:'Confira quem estava no ambiente. Pareidolia costuma sumir quando o ângulo muda.'},
+ mudanca:{n:'Mudança entre fotos',c:'#7cf08a',ex:'Algo se moveu ou a luz mudou desde a referência: pessoa, animal, inseto, cortina, farol de carro lá fora.',t:'Só vale com o celular apoiado. Anote o que acontecia no ambiente na hora.'}
+};
+function integ(A,W,H,sq){const W1=W+1,I=new Float64Array(W1*(H+1));for(let y=0;y<H;y++){let row=0;for(let x=0;x<W;x++){const v=A[y*W+x];row+=sq?v*v:v;I[(y+1)*W1+x+1]=I[y*W1+x+1]+row}}return I}
+function boxMean(I,W,H,r){const W1=W+1,o=new Float32Array(W*H);for(let y=0;y<H;y++){const a=Math.max(0,y-r),b=Math.min(H,y+r+1);for(let x=0;x<W;x++){const c=Math.max(0,x-r),d=Math.min(W,x+r+1);o[y*W+x]=(I[b*W1+d]-I[a*W1+d]-I[b*W1+c]+I[a*W1+c])/((b-a)*(d-c))}}return o}
+function comps(M,V,W,H,minA){const N=W*H,lab=new Uint8Array(N),st=new Int32Array(N),out=[];for(let i=0;i<N;i++){if(!M[i]||lab[i])continue;let sp=0;st[sp++]=i;lab[i]=1;let a=0,s=0,x0=W,y0=H,x1=0,y1=0;while(sp){const p=st[--sp];a++;s+=Math.abs(V[p]);const x=p%W,y=(p-x)/W;if(x<x0)x0=x;if(x>x1)x1=x;if(y<y0)y0=y;if(y>y1)y1=y;if(x>0&&M[p-1]&&!lab[p-1]){lab[p-1]=1;st[sp++]=p-1}if(x<W-1&&M[p+1]&&!lab[p+1]){lab[p+1]=1;st[sp++]=p+1}if(y>0&&M[p-W]&&!lab[p-W]){lab[p-W]=1;st[sp++]=p-W}if(y<H-1&&M[p+W]&&!lab[p+W]){lab[p+W]=1;st[sp++]=p+W}}if(a>=minA)out.push({x0,y0,x1,y1,a,m:s/a})}return out}
+function prep(ph){if(ph.pre)return ph.pre;const{W,H,Y}=ph,N=W*H,I=integ(Y,W,H),I2=integ(Y,W,H,true);const r=Math.max(6,Math.round(Math.max(W,H)/28));const bg=boxMean(I,W,H,r),m1=boxMean(I,W,H,1),m4=boxMean(I,W,H,4),q4=boxMean(I2,W,H,4),bl=boxMean(I,W,H,2);const sd=new Float32Array(N);let mean=0;for(let i=0;i<N;i++){sd[i]=Math.sqrt(Math.max(0,q4[i]-m4[i]*m4[i]));mean+=Y[i]}mean/=N;const smp=[];for(let i=0;i<N;i+=7)smp.push(Math.abs(Y[i]-m1[i]));smp.sort((a,b)=>a-b);const noise=smp[smp.length>>1]*1.4826;const big=boxMean(I,W,H,r*3);return ph.pre={bg,sd,bl,big,mean,noise,r}}
+function analyze(ph,sensV,ref){const{W,H,Y}=ph,N=W*H,P=prep(ph),s=(sensV-1)/9,k=1.6-s;const T=Math.max(12,P.noise*4)*k;const res=new Float32Array(N),B=new Uint8Array(N),D=new Uint8Array(N);for(let i=0;i<N;i++){const v=Y[i]-P.bg[i];res[i]=v;B[i]=v>T&&Y[i]>70&&Y[i]-P.big[i]>T*.5?1:0;D[i]=v<-T*1.1&&P.bg[i]>45?1:0}
+ const items=[],minA=Math.max(10,Math.round(N*0.00004));
+ for(const c of comps(B,res,W,H,minA)){if(c.a>N*0.15)continue;const w=c.x1-c.x0+1,h=c.y1-c.y0+1,fill=c.a/(w*h),asp=Math.max(w,h)/Math.min(w,h);const type=asp<1.7&&fill>.5?'orb':asp>3.2?'rastro':'luz';items.push({type,...c,str:c.m/T})}
+ for(const c of comps(D,res,W,H,Math.round(N*0.002))){if(c.a>N*0.3)continue;const w=c.x1-c.x0+1,h=c.y1-c.y0+1;items.push({type:h/w>1.6&&c.a>N*0.003?'vulto':'sombra',...c,str:c.m/T})}
+ {const dk=items.filter(i=>i.type==='vulto'||i.type==='sombra'),pd=P.r;for(let j=items.length-1;j>=0;j--){const b=items[j];if(b.type==='vulto'||b.type==='sombra')continue;if(dk.some(d=>b.x0<=d.x1+pd&&b.x1>=d.x0-pd&&b.y0<=d.y1+pd&&b.y1>=d.y0-pd&&b.a<d.a))items.splice(j,1)}}
+ const bs=Math.max(8,Math.round(Math.max(W,H)/30)),gw=Math.ceil(W/bs),gh=Math.ceil(H/bs),G=new Uint8Array(gw*gh),GV=new Float32Array(gw*gh);for(let gy=0;gy<gh;gy++)for(let gx=0;gx<gw;gx++){let sy=0,ss=0,sb=0,n=0;for(let y=gy*bs;y<Math.min(H,(gy+1)*bs);y+=2)for(let x=gx*bs;x<Math.min(W,(gx+1)*bs);x+=2){const i=y*W+x;sy+=Y[i];ss+=P.sd[i];sb+=P.big[i];n++}sy/=n;ss/=n;sb/=n;const g=gy*gw+gx,d=sy-sb;GV[g]=d;G[g]=ss<Math.max(4,P.noise*1.5)&&d>T*.6&&sy>P.mean+T*.3&&sy<240&&sy>60?1:0}
+ for(const c of comps(G,GV,gw,gh,3)){if(c.a>gw*gh*.4)continue;items.push({type:'nevoa',x0:c.x0*bs,y0:c.y0*bs,x1:Math.min(W-1,(c.x1+1)*bs-1),y1:Math.min(H-1,(c.y1+1)*bs-1),a:c.a*bs*bs,m:c.m,str:c.m/T*1.4})}
+ if(ref&&ref!==ph&&ref.W===W&&ref.H===H){const R=prep(ref),g=R.mean/Math.max(1,P.mean),Td=Math.max(16,P.noise*5)*k,dv=new Float32Array(N),M=new Uint8Array(N);for(let i=0;i<N;i++){const d=Math.abs(R.bl[i]-P.bl[i]*g);dv[i]=d;M[i]=d>Td?1:0}ph.diff=dv;ph.diffT=Td;for(const c of comps(M,dv,W,H,Math.round(N*0.0005))){if(c.a>N*0.5)continue;items.push({type:'mudanca',...c,str:c.m/Td})}}else ph.diff=null;
+ for(const it of items){const sz=Math.min(1,Math.sqrt(it.a/N)*6);it.score=Math.max(5,Math.min(100,Math.round(20+Math.min(2.5,it.str)*22+sz*25)))}
+ items.sort((a,b)=>b.score-a.score);const kept=items.slice(0,24);
+ const cond=[];if(P.mean<55)cond.push('Foto escura: o ruído do sensor cria manchas falsas. Prefira mais luz ambiente.');if(P.noise>6)cond.push('Muito ruído (granulado) na imagem. Apoie o celular e evite zoom digital.');if(P.mean>200)cond.push('Foto muito clara: reflexos e brilhos podem estar estourados.');const nOrb=kept.filter(i=>i.type==='orb').length;if(nOrb>=4)cond.push(nOrb+' orbes na mesma foto: padrão típico de poeira ou umidade iluminada pelo flash.');if(ref&&ref!==ph&&(ref.W!==W||ref.H!==H))cond.push('A referência tem outro formato; a comparação entre fotos foi pulada.');
+ const top=kept.slice(0,3),score=top.length?Math.round(top.reduce((a,b)=>a+b.score,0)/top.length*(nOrb>=4?.7:1)):0;
+ return{items:kept,cond,score,noise:P.noise,mean:P.mean}}
+//CORE-END
+
+const $=id=>document.getElementById(id),cv=$('cv'),ov=$('ov'),ctx=cv.getContext('2d'),octx=ov.getContext('2d');
+const session=[];let cur=null,ref=null,view='orig',result=null,stream=null,watchT=null,lastSmall=null,shots=0;
+const VIEWS=[['orig','Original'],['contraste','Contraste'],['sombras','Realçar sombras'],['negativo','Negativo'],['calor','Mapa de calor'],['bordas','Bordas'],['diferenca','Diferença']];
+$('views').innerHTML=VIEWS.map(([k,n])=>`<button data-v="${k}" aria-pressed="${k===view}">${n}</button>`).join('');
+function msg(t){const m=$('msg');m.textContent=t||'';m.style.display=t?'block':'none'}
+function fromSource(src,w,h,name){const s=Math.min(1,MAX/Math.max(w,h)),W=Math.max(1,Math.round(w*s)),H=Math.max(1,Math.round(h*s));const c=document.createElement('canvas');c.width=W;c.height=H;const x=c.getContext('2d',{willReadFrequently:true});x.drawImage(src,0,0,W,H);const d=x.getImageData(0,0,W,H).data,Y=new Float32Array(W*H);for(let i=0,j=0;i<W*H;i++,j+=4)Y[i]=.299*d[j]+.587*d[j+1]+.114*d[j+2];const t=document.createElement('canvas'),ts=120/Math.max(W,H);t.width=Math.round(W*ts);t.height=Math.round(H*ts);t.getContext('2d').drawImage(c,0,0,t.width,t.height);return{W,H,rgb:d,Y,name,time:new Date(),thumb:t.toDataURL('image/jpeg',.7)}}
+function loadFile(f){return new Promise((ok,no)=>{const u=URL.createObjectURL(f),im=new Image();im.onload=()=>{try{ok(fromSource(im,im.naturalWidth,im.naturalHeight,f.name))}catch(e){no(e)}URL.revokeObjectURL(u)};im.onerror=()=>{URL.revokeObjectURL(u);no(new Error('formato'))};im.src=u})}
+function add(ph){session.push(ph);if(!ref)ref=ph;show(ph)}
+function show(ph){cur=ph;$('empty').hidden=true;cv.hidden=false;ov.hidden=false;cv.width=ov.width=ph.W;cv.height=ov.height=ph.H;run()}
+function run(){if(!cur)return;result=analyze(cur,+$('sens').value,ref);render();drawOv();list();strip()}
+const HS=[[0,[11,20,51]],[.35,[59,79,216]],[.6,[79,193,198]],[.8,[247,228,99]],[1,[232,69,44]]];
+function heat(t){t=Math.max(0,Math.min(1,t));for(let i=1;i<HS.length;i++)if(t<=HS[i][0]){const[a,c]=HS[i-1],[b,d]=HS[i],f=(t-a)/(b-a);return[c[0]+(d[0]-c[0])*f,c[1]+(d[1]-c[1])*f,c[2]+(d[2]-c[2])*f]}return HS[4][1]}
+function render(){const{W,H,rgb,Y}=cur,N=W*H,img=ctx.createImageData(W,H),o=img.data;let v=view;if(v==='diferenca'&&!cur.diff)v='orig';
+ if(v==='orig')o.set(rgb);
+ else if(v==='negativo'){for(let j=0;j<o.length;j+=4){o[j]=255-rgb[j];o[j+1]=255-rgb[j+1];o[j+2]=255-rgb[j+2];o[j+3]=255}}
+ else if(v==='contraste'){const h=new Float64Array(256);for(let i=0;i<N;i++)h[Y[i]|0]++;let c=0;const L=new Float32Array(256);for(let i=0;i<256;i++){c+=h[i];L[i]=c/N*255}for(let i=0,j=0;i<N;i++,j+=4){const f=(L[Y[i]|0]+1)/(Y[i]+1);o[j]=rgb[j]*f;o[j+1]=rgb[j+1]*f;o[j+2]=rgb[j+2]*f;o[j+3]=255}}
+ else if(v==='sombras'){const L=new Uint8ClampedArray(256);for(let i=0;i<256;i++)L[i]=255*Math.pow(i/255,.4);for(let j=0;j<o.length;j+=4){o[j]=L[rgb[j]];o[j+1]=L[rgb[j+1]];o[j+2]=L[rgb[j+2]];o[j+3]=255}}
+ else if(v==='calor'){for(let i=0,j=0;i<N;i++,j+=4){const c=heat(Y[i]/255);o[j]=c[0];o[j+1]=c[1];o[j+2]=c[2];o[j+3]=255}}
+ else if(v==='bordas'){for(let y=0;y<H;y++)for(let x=0;x<W;x++){const i=y*W+x,j=i*4;let m=0;if(x>0&&y>0&&x<W-1&&y<H-1){const gx=Y[i-W+1]+2*Y[i+1]+Y[i+W+1]-Y[i-W-1]-2*Y[i-1]-Y[i+W-1],gy=Y[i+W-1]+2*Y[i+W]+Y[i+W+1]-Y[i-W-1]-2*Y[i-W]-Y[i-W+1];m=Math.min(255,Math.hypot(gx,gy)*.7)}o[j]=o[j+1]=o[j+2]=m;o[j+3]=255}}
+ else{const d=cur.diff,T=cur.diffT*2;for(let i=0,j=0;i<N;i++,j+=4){const c=heat(d[i]/T);o[j]=c[0];o[j+1]=c[1];o[j+2]=c[2];o[j+3]=255}}
+ ctx.putImageData(img,0,0);if(view==='diferenca'&&!cur.diff)msg('O mapa de diferença precisa de uma foto de referência do mesmo ponto e formato.')}
+function drawOv(){const{W,H}=cur;octx.clearRect(0,0,W,H);const lw=Math.max(2,W/320),fs=Math.max(12,Math.round(W/45));octx.lineWidth=lw;octx.font=`700 ${fs}px Inter,sans-serif`;result.items.forEach((it,n)=>{const c=INFO[it.type].c,p=Math.max(4,lw*2),x=it.x0-p,y=it.y0-p,w=it.x1-it.x0+2*p,h=it.y1-it.y0+2*p;octx.strokeStyle=c;octx.beginPath();if(it.type==='orb'){octx.arc(x+w/2,y+h/2,Math.max(w,h)/2,0,7)}else{octx.rect(x,y,w,h)}octx.stroke();const r=fs*.75,cx=Math.min(W-r,Math.max(r,x)),cy=Math.min(H-r,Math.max(r,y));octx.fillStyle=c;octx.beginPath();octx.arc(cx,cy,r,0,7);octx.fill();octx.fillStyle='#000';octx.textAlign='center';octx.textBaseline='middle';octx.fillText(n+1,cx,cy+1)})}
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+function level(s){return s>=70?'atenção alta':s>=45?'atenção média':'atenção baixa'}
+function list(){const r=result;$('score').textContent=r.score;$('fill').style.width=r.score+'%';$('scoreTxt').textContent=r.items.length?`${r.items.length} anomalia${r.items.length>1?'s':''} marcada${r.items.length>1?'s':''} · ${level(r.score)}`:'Nada fora do padrão nesta foto, nesta sensibilidade.';$('cond').innerHTML=r.cond.map(c=>`<li>${esc(c)}</li>`).join('');
+ $('items').innerHTML=r.items.map((it,n)=>{const I=INFO[it.type],cx=Math.round((it.x0+it.x1)/2/cur.W*100),cy=Math.round((it.y0+it.y1)/2/cur.H*100);const pos=(cy<33?'alto':cy>66?'baixo':'meio')+', '+(cx<33?'esquerda':cx>66?'direita':'centro');return`<div class="item"><span class="num" style="background:${I.c};color:#000">${n+1}</span><div><h3>${I.n}<em>${it.score} · ${pos}</em></h3><p>${I.ex}</p><p class="t"><b>Teste:</b> ${I.t}</p></div></div>`}).join('')}
+function strip(){$('strip').innerHTML=session.map((p,i)=>`<button data-i="${i}" class="${p===cur?'on':''}" aria-label="Foto ${i+1}"><img src="${p.thumb}" alt=""><span>${p===ref?'Ref':i+1}</span></button>`).join('')}
+async function files(fl){msg('');for(const f of fl){try{add(await loadFile(f))}catch(e){msg('Não consegui abrir “'+f.name+'”. Tente JPG ou PNG.')}}}
+$('snap').addEventListener('change',e=>{files([...e.target.files]);e.target.value=''});
+$('pick').addEventListener('change',e=>{files([...e.target.files]);e.target.value=''});
+$('views').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;view=b.dataset.v;for(const x of $('views').children)x.setAttribute('aria-pressed',x===b);msg('');if(cur)render()});
+$('sens').addEventListener('input',e=>{$('sensV').textContent=e.target.value;run()});
+$('strip').addEventListener('click',e=>{const b=e.target.closest('button');if(b)show(session[+b.dataset.i])});
+$('setRef').addEventListener('click',()=>{if(cur){ref=cur;session.forEach(p=>p.diff=null);run()}});
+$('clear').addEventListener('click',()=>{session.length=0;cur=ref=null;cv.hidden=ov.hidden=true;$('empty').hidden=false;$('items').innerHTML='';$('cond').innerHTML='';$('score').textContent='—';$('fill').style.width=0;$('scoreTxt').textContent='Tire ou escolha uma foto.';strip()});
+$('save').addEventListener('click',()=>{if(!cur)return;const c=document.createElement('canvas');c.width=cur.W;c.height=cur.H;const x=c.getContext('2d');x.drawImage(cv,0,0);x.drawImage(ov,0,0);const u=c.toDataURL('image/jpeg',.92);$('outImg').src=u;$('modal').style.display='grid';try{const a=document.createElement('a');a.href=u;a.download='vigilia-'+Date.now()+'.jpg';document.body.appendChild(a);a.click();a.remove()}catch(e){}});
+$('closeM').addEventListener('click',()=>$('modal').style.display='none');
+async function camOn(){try{stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:'environment',width:{ideal:1920}},audio:false});const v=$('vid');v.srcObject=stream;await v.play();$('live').style.display='block';msg('')}catch(e){msg('A câmera ao vivo não abre nesta janela. Use “Tirar foto”, que abre a câmera do celular. Hospedado no GitHub Pages, o modo ao vivo funciona.')}}
+function camOff(){stopWatch();if(stream)stream.getTracks().forEach(t=>t.stop());stream=null;$('live').style.display='none'}
+function grab(label){const v=$('vid');if(!v.videoWidth)return;add(fromSource(v,v.videoWidth,v.videoHeight,label||('Câmera '+new Date().toLocaleTimeString('pt-BR'))))}
+function small(){const v=$('vid'),c=document.createElement('canvas');c.width=96;c.height=Math.round(96*v.videoHeight/v.videoWidth)||72;const x=c.getContext('2d',{willReadFrequently:true});x.drawImage(v,0,0,c.width,c.height);const d=x.getImageData(0,0,c.width,c.height).data,Y=new Float32Array(c.width*c.height);for(let i=0,j=0;i<Y.length;i++,j+=4)Y[i]=.299*d[j]+.587*d[j+1]+.114*d[j+2];return Y}
+function stopWatch(){clearInterval(watchT);watchT=null;$('watch').setAttribute('aria-pressed','false');$('watchInfo').textContent=''}
+$('camBtn').addEventListener('click',camOn);$('camOff').addEventListener('click',camOff);$('grab').addEventListener('click',()=>grab());
+$('watch').addEventListener('click',()=>{if(watchT){stopWatch();return}if(!stream)return;grab('Referência '+new Date().toLocaleTimeString('pt-BR'));ref=cur;run();lastSmall=small();shots=0;$('watch').setAttribute('aria-pressed','true');$('watchInfo').textContent='Vigiando… deixe o celular parado.';let cool=0;watchT=setInterval(()=>{const Y=small();let mean=0,cnt=0;for(let i=0;i<Y.length;i++){const d=Math.abs(Y[i]-lastSmall[i]);mean+=d;if(d>22)cnt++}mean/=Y.length;const frac=cnt/Y.length;for(let i=0;i<Y.length;i++)lastSmall[i]=lastSmall[i]*.85+Y[i]*.15;if(cool>0){cool--;return}if(frac>0.004&&frac<0.5&&mean<25){shots++;cool=3;grab('Disparo '+shots+' · '+new Date().toLocaleTimeString('pt-BR'));$('watchInfo').textContent=shots+' disparo'+(shots>1?'s':'')+' por mudança no ambiente'}},700)});
+}
+</script>
+</body>
+</html>
