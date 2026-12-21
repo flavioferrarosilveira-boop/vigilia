@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Vigília — câmera de anomalias</title>
-<meta name="claude:search" content="Aplicativo de câmera que analisa fotos de ambientes em busca dos padrões de luz e sombra comuns em fotos de aparições: orbes, rastros, vultos, névoa e mudanças entre fotos. Marca cada anomalia na imagem com número, intensidade e a explicação natural a descartar, e oferece filtros de contraste, negativo, mapa de calor, bordas e realce de sombras. Visual de câmara escura com luz de segurança vermelha.">
+<meta name="claude:search" content="Aplicativo de câmera que analisa fotos de ambientes em busca dos padrões de luz e sombra comuns em fotos de aparições: orbes, rastros, vultos, névoa e mudanças entre fotos. Marca cada anomalia na imagem com número, intensidade e a explicação natural a descartar, e oferece filtros de contraste, negativo, mapa de calor, bordas, realce de sombras e uma simulação visual de foto Kirlian, com explicação da técnica real. Visual de câmara escura com luz de segurança vermelha.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Syne:wght@700;800&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
 <style>
@@ -160,6 +160,25 @@ footer{padding:20px 0 40px;font-size:13px;color:var(--mut)}
     <h3>A cautela histórica</h3><p>William Mumler, pioneiro da “fotografia espírita” nos anos 1860, foi processado por fraude em 1869. Foi absolvido, mas a dupla exposição explicava muitas das imagens da época.</p>
   </div>
 </section>
+<style>
+.kir{background:#0b0718;color:#e6e2ff;padding-block:36px}
+.kir .wrap{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:28px}
+@media(max-width:760px){.kir .wrap{grid-template-columns:minmax(0,1fr)}}
+.kir h2{font-size:clamp(26px,4vw,36px);margin-bottom:12px;color:#fff}
+.kir p{margin:0 0 12px;max-width:65ch;color:#cfc8f0}
+.kir b{color:#fff}
+.kir .glow{border-radius:14px;min-height:220px;background:radial-gradient(circle at 50% 55%,#0b0718 0 22%,#fff 24%,#aabaff 28%,#6046f0 36%,#30107a 48%,#0b0718 66%)}
+</style>
+<section class="kir"><div class="wrap">
+  <div>
+    <h2>A foto Kirlian</h2>
+    <p>Criada por Semyon e Valentina Kirlian na União Soviética, a partir de 1939. O objeto (um dedo, uma folha) fica encostado num filme ou placa sobre um eletrodo de alta tensão. A descarga elétrica ionizando o ar em volta forma o halo de luz azul-violeta, chamado efeito corona.</p>
+    <p><b>Por que o celular não faz isso:</b> a imagem não vem da luz que a câmera capta do ambiente, e sim de uma descarga elétrica com o objeto em contato com a placa. Sem o aparelho de alta tensão, não há o fenômeno.</p>
+    <p><b>O que o halo mede:</b> os estudos mostraram que ele varia com a umidade da pele (suor), a pressão do dedo na placa, a tensão e o tempo de exposição. Por isso a leitura como “aura” não se confirmou: o mesmo dedo muda de imagem quando muda só a umidade.</p>
+    <p>O filtro “Kirlian (simulação)” do Vigília reproduz apenas o visual, a partir dos contornos da foto. Serve para ilustrar a técnica em estudo ou palestra, não como captação.</p>
+  </div>
+  <div class="glow" role="img" aria-label="Ilustração de um halo Kirlian azul-violeta em volta de um círculo escuro"></div>
+</div></section>
 <footer class="wrap">Vigília funciona offline: as fotos são analisadas só no seu aparelho e não são enviadas a lugar nenhum.</footer>
 
 <style>
@@ -208,7 +227,7 @@ function analyze(ph,sensV,ref){const{W,H,Y}=ph,N=W*H,P=prep(ph),s=(sensV-1)/9,k=
 
 const $=id=>document.getElementById(id),cv=$('cv'),ov=$('ov'),ctx=cv.getContext('2d'),octx=ov.getContext('2d');
 const session=[];let cur=null,ref=null,view='orig',result=null,stream=null,watchT=null,lastSmall=null,shots=0;
-const VIEWS=[['orig','Original'],['contraste','Contraste'],['sombras','Realçar sombras'],['negativo','Negativo'],['calor','Mapa de calor'],['bordas','Bordas'],['diferenca','Diferença']];
+const VIEWS=[['orig','Original'],['contraste','Contraste'],['sombras','Realçar sombras'],['negativo','Negativo'],['calor','Mapa de calor'],['bordas','Bordas'],['diferenca','Diferença'],['kirlian','Kirlian (simulação)']];
 $('views').innerHTML=VIEWS.map(([k,n])=>`<button data-v="${k}" aria-pressed="${k===view}">${n}</button>`).join('');
 function msg(t){const m=$('msg');m.textContent=t||'';m.style.display=t?'block':'none'}
 function fromSource(src,w,h,name){const s=Math.min(1,MAX/Math.max(w,h)),W=Math.max(1,Math.round(w*s)),H=Math.max(1,Math.round(h*s));const c=document.createElement('canvas');c.width=W;c.height=H;const x=c.getContext('2d',{willReadFrequently:true});x.drawImage(src,0,0,W,H);const d=x.getImageData(0,0,W,H).data,Y=new Float32Array(W*H);for(let i=0,j=0;i<W*H;i++,j+=4)Y[i]=.299*d[j]+.587*d[j+1]+.114*d[j+2];const t=document.createElement('canvas'),ts=120/Math.max(W,H);t.width=Math.round(W*ts);t.height=Math.round(H*ts);t.getContext('2d').drawImage(c,0,0,t.width,t.height);return{W,H,rgb:d,Y,name,time:new Date(),thumb:t.toDataURL('image/jpeg',.7)}}
@@ -225,8 +244,12 @@ function render(){const{W,H,rgb,Y}=cur,N=W*H,img=ctx.createImageData(W,H),o=img.
  else if(v==='sombras'){const L=new Uint8ClampedArray(256);for(let i=0;i<256;i++)L[i]=255*Math.pow(i/255,.4);for(let j=0;j<o.length;j+=4){o[j]=L[rgb[j]];o[j+1]=L[rgb[j+1]];o[j+2]=L[rgb[j+2]];o[j+3]=255}}
  else if(v==='calor'){for(let i=0,j=0;i<N;i++,j+=4){const c=heat(Y[i]/255);o[j]=c[0];o[j+1]=c[1];o[j+2]=c[2];o[j+3]=255}}
  else if(v==='bordas'){for(let y=0;y<H;y++)for(let x=0;x<W;x++){const i=y*W+x,j=i*4;let m=0;if(x>0&&y>0&&x<W-1&&y<H-1){const gx=Y[i-W+1]+2*Y[i+1]+Y[i+W+1]-Y[i-W-1]-2*Y[i-1]-Y[i+W-1],gy=Y[i+W-1]+2*Y[i+W]+Y[i+W+1]-Y[i-W-1]-2*Y[i-W]-Y[i-W+1];m=Math.min(255,Math.hypot(gx,gy)*.7)}o[j]=o[j+1]=o[j+2]=m;o[j+3]=255}}
+ else if(v==='kirlian')kirlian(o);
  else{const d=cur.diff,T=cur.diffT*2;for(let i=0,j=0;i<N;i++,j+=4){const c=heat(d[i]/T);o[j]=c[0];o[j+1]=c[1];o[j+2]=c[2];o[j+3]=255}}
- ctx.putImageData(img,0,0);if(view==='diferenca'&&!cur.diff)msg('O mapa de diferença precisa de uma foto de referência do mesmo ponto e formato.')}
+ ctx.putImageData(img,0,0);if(view==='kirlian')msg('Kirlian (simulação): efeito visual feito a partir dos contornos da foto. Não registra aura nem energia; veja a explicação mais abaixo.');if(view==='diferenca'&&!cur.diff)msg('O mapa de diferença precisa de uma foto de referência do mesmo ponto e formato.')}
+const KS=[[0,[6,4,14]],[.25,[48,16,120]],[.5,[96,70,240]],[.75,[170,190,255]],[1,[255,255,255]]];
+function kc(t){t=Math.max(0,Math.min(1,t));for(let i=1;i<KS.length;i++)if(t<=KS[i][0]){const[a,c]=KS[i-1],[b,d]=KS[i],f=(t-a)/(b-a);return[c[0]+(d[0]-c[0])*f,c[1]+(d[1]-c[1])*f,c[2]+(d[2]-c[2])*f]}return KS[4][1]}
+function kirlian(o){const{W,H,Y}=cur,N=W*H;if(!cur.kir){const E=new Float32Array(N);let cx=0,cy=0,sw=0;for(let y=1;y<H-1;y++)for(let x=1;x<W-1;x++){const i=y*W+x,gx=Y[i-W+1]+2*Y[i+1]+Y[i+W+1]-Y[i-W-1]-2*Y[i-1]-Y[i+W-1],gy=Y[i+W-1]+2*Y[i+W]+Y[i+W+1]-Y[i-W-1]-2*Y[i-W]-Y[i-W+1],m=Math.hypot(gx,gy);E[i]=m;if(m>80){cx+=x*m;cy+=y*m;sw+=m}}cx=sw?cx/sw:W/2;cy=sw?cy/sw:H/2;const I=integ(E,W,H),R=Math.max(W,H),b1=boxMean(I,W,H,Math.max(2,Math.round(R/200))),b2=boxMean(I,W,H,Math.max(5,Math.round(R/60))),b3=boxMean(I,W,H,Math.max(10,Math.round(R/25)));let mx=1;const K=new Float32Array(N);for(let y=0;y<H;y++)for(let x=0;x<W;x++){const i=y*W+x,th=Math.atan2(y-cy,x-cx),ray=.5+.5*Math.abs(Math.sin(th*41+Math.sin(th*13)*2.3))**3,v=b1[i]*1.2+b2[i]*ray*1.6+b3[i]*ray*.9;K[i]=v;if(v>mx)mx=v}const sm=[];for(let i=0;i<N;i+=11)sm.push(K[i]);sm.sort((a,b)=>a-b);const hi=sm[Math.floor(sm.length*.985)]||mx;for(let i=0;i<N;i++)K[i]=Math.min(1,K[i]/hi);cur.kir=K}const K=cur.kir;for(let i=0,j=0;i<N;i++,j+=4){const c=kc(K[i]**.8);o[j]=c[0];o[j+1]=c[1];o[j+2]=c[2];o[j+3]=255}}
 function drawOv(){const{W,H}=cur;octx.clearRect(0,0,W,H);const lw=Math.max(2,W/320),fs=Math.max(12,Math.round(W/45));octx.lineWidth=lw;octx.font=`700 ${fs}px Inter,sans-serif`;result.items.forEach((it,n)=>{const c=INFO[it.type].c,p=Math.max(4,lw*2),x=it.x0-p,y=it.y0-p,w=it.x1-it.x0+2*p,h=it.y1-it.y0+2*p;octx.strokeStyle=c;octx.beginPath();if(it.type==='orb'){octx.arc(x+w/2,y+h/2,Math.max(w,h)/2,0,7)}else{octx.rect(x,y,w,h)}octx.stroke();const r=fs*.75,cx=Math.min(W-r,Math.max(r,x)),cy=Math.min(H-r,Math.max(r,y));octx.fillStyle=c;octx.beginPath();octx.arc(cx,cy,r,0,7);octx.fill();octx.fillStyle='#000';octx.textAlign='center';octx.textBaseline='middle';octx.fillText(n+1,cx,cy+1)})}
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 function level(s){return s>=70?'atenção alta':s>=45?'atenção média':'atenção baixa'}
