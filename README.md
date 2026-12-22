@@ -6,6 +6,8 @@ Cada anomalia é marcada na imagem com a causa natural mais provável e um teste
 
 - **Tirar foto / Escolher fotos:** analisa qualquer imagem.
 - **Câmera ao vivo + Vigília automática:** com o celular apoiado, fotografa sozinho quando algo muda no ambiente.
+- **Sequência rápida e longa exposição:** 8 quadros seguidos para comparar, ou vários segundos somados numa imagem (média ou clarear).
+- **TCI (realimentação):** ciclo de vídeo como nos experimentos de Klaus Schreiber, com botão para congelar quadros.
 - **Filtros:** contraste, realce de sombras, negativo, mapa de calor, bordas e diferença.
 
 As fotos são processadas só no aparelho; nada é enviado.
